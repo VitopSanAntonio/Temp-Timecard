@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VITOP San Antonio - Temp Clock In / Out</title>
+
+<style>
+    :root{
+        --green:#16a34a;
+        --green-dark:#15803d;
+        --red:#dc2626;
+        --red-dark:#b91c1c;
+        --blue:#1e40af;
+        --bg:#f4f7fb;
+        --text:#111827;
+    }
+
+    *{
+        box-sizing:border-box;
+        font-family: Arial, Helvetica, sans-serif;
+    }
+
+    body{
+        margin:0;
+        background:var(--bg);
+        color:var(--text);
+    }
+
+    .container{
+        max-width:600px;
+        margin:0 auto;
+        padding:20px;
+    }
+
+    h1{
+        text-align:center;
+        font-size:2rem;
+        margin-bottom:10px;
+        color:var(--blue);
+    }
+
+    .subtitle{
+        text-align:center;
+        font-size:1rem;
+        margin-bottom:25px;
+        color:#444;
+    }
+
+    .card{
+        background:#fff;
+        border-radius:16px;
+        padding:20px;
+        box-shadow:0 3px 12px rgba(0,0,0,.10);
+        margin-bottom:20px;
+    }
+
+    label{
+        display:block;
+        font-weight:bold;
+        margin-bottom:8px;
+        font-size:1.1rem;
+    }
+
+    input{
+        width:100%;
+        padding:16px;
+        font-size:1.2rem;
+        border:2px solid #ccc;
+        border-radius:10px;
+    }
+
+    .saved-name{
+        text-align:center;
+    }
+
+    .saved-name strong{
+        display:block;
+        font-size:1.7rem;
+        margin-bottom:10px;
+    }
+
+    .change-link{
+        color:var(--blue);
+        text-decoration:none;
+        font-weight:bold;
+        cursor:pointer;
+    }
+
+    .clock{
+        text-align:center;
+        font-size:3rem;
+        font-weight:bold;
+        color:var(--blue);
+        margin:10px 0;
+    }
+
+    .note{
+        text-align:center;
+        font-size:1rem;
+        color:#555;
+        margin-bottom:20px;
+        line-height:1.4;
+    }
+
+    .btn{
+        width:100%;
+        border:none;
+        border-radius:16px;
+        color:#fff;
+        font-size:2rem;
+        font-weight:bold;
+        padding:28px 15px;
+        margin:12px 0;
+        cursor:pointer;
+        touch-action:manipulation;
+    }
+
+    .btn-in{
+        background:var(--green);
+    }
+
+    .btn-in:active{
+        background:var(--green-dark);
+    }
+
+    .btn-out{
+        background:var(--red);
+    }
+
+    .btn-out:active{
+        background:var(--red-dark);
+    }
+
+    .footer{
+        text-align:center;
+        color:#666;
+        font-size:.95rem;
+        margin-top:20px;
+        line-height:1.5;
+    }
+
+    .hidden{
+        display:none;
+    }
+
+    @media (max-width:480px){
+        h1{
+            font-size:1.6rem;
+        }
+
+        .clock{
+            font-size:2.4rem;
+        }
+
+        .btn{
+            font-size:1.8rem;
+            padding:24px 10px;
+        }
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+    <h1>VITOP San Antonio<br>Temp Clock In / Out</h1>
+
+    <div class="subtitle">
+        English / Español
+    </div>
+
+    <div class="card" id="nameEntry">
+        <label>
+            Full Name / Nombre Completo
+        </label>
+
+        <input
+            type="text"
+            id="employeeName"
+            placeholder="Enter your full name / Ingrese su nombre completo"
+        >
+    </div>
+
+    <div class="card hidden" id="savedNameCard">
+        <div class="saved-name">
+            <strong id="displayName"></strong>
+
+            <a class="change-link" id="changeName">
+                Not you? Change name<br>
+                ¿No es usted? Cambiar nombre
+            </a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="clock" id="clock">00:00:00</div>
+
+        <div class="note">
+            Your official time is recorded when you press Submit.<br>
+            Su hora oficial se registra cuando presiona Submit.
+        </div>
+
+        <button class="btn btn-in" id="clockInBtn">
+            CLOCK IN<br>
+            ENTRADA
+        </button>
+
+        <button class="btn btn-out" id="clockOutBtn">
+            CLOCK OUT<br>
+            SALIDA
+        </button>
+    </div>
+
+    <div class="footer">
+        VITOP San Antonio Temporary Worker Time Entry<br>
+        Registro de Tiempo para Personal Temporal
+    </div>
+
+</div>
+
+<script>
+const STORAGE_KEY = "vitop_temp_worker_name";
+
+const CLOCK_IN_BASE =
+"https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=j1XSZ6-keES8ctdYX0NrrdmxZqCRGuxNtH8aYyVZOSVUNzY3U0NINzRZMExCUDdCM1BBVVlKVUZVVC4u";
+
+const CLOCK_OUT_BASE =
+"https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=j1XSZ6-keES8ctdYX0NrrdmxZqCRGuxNtH8aYyVZOSVUNzY3U0NINzRZMExCUDdCM1BBVVlKVUZVVC4u";
+
+const employeeNameInput = document.getElementById("employeeName");
+const displayName = document.getElementById("displayName");
+const nameEntry = document.getElementById("nameEntry");
+const savedNameCard = document.getElementById("savedNameCard");
+
+function saveName(name){
+    localStorage.setItem(STORAGE_KEY, name);
+}
+
+function getName(){
+    return localStorage.getItem(STORAGE_KEY) || "";
+}
+
+function showSavedName(name){
+    displayName.textContent = name;
+    savedNameCard.classList.remove("hidden");
+    nameEntry.classList.add("hidden");
+}
+
+function showNameInput(){
+    savedNameCard.classList.add("hidden");
+    nameEntry.classList.remove("hidden");
+    employeeNameInput.focus();
+}
+
+function ensureName(){
+    let name = getName();
+
+    if(!name){
+        name = employeeNameInput.value.trim();
+
+        if(!name){
+            alert(
+                "Please enter your full name.\n\nPor favor ingrese su nombre completo."
+            );
+            return null;
+        }
+
+        saveName(name);
+        showSavedName(name);
+    }
+
+    return name;
+}
+
+document.getElementById("changeName").addEventListener("click", function(){
+    localStorage.removeItem(STORAGE_KEY);
+    employeeNameInput.value = "";
+    showNameInput();
+});
+
+function openForm(baseUrl){
+
+    const name = ensureName();
+
+    if(!name){
+        return;
+    }
+
+    /*
+      IMPORTANT:
+      Replace "Name" below with the actual Microsoft Forms
+      prefill parameter generated by your form.
+    */
+
+    const url =
+        baseUrl +
+        "&Name=" +
+        encodeURIComponent(name);
+
+    window.location.href = url;
+}
+
+document.getElementById("clockInBtn").addEventListener("click", function(){
+    openForm(CLOCK_IN_BASE);
+});
+
+document.getElementById("clockOutBtn").addEventListener("click", function(){
+    openForm(CLOCK_OUT_BASE);
+});
+
+const existingName = getName();
+
+if(existingName){
+    showSavedName(existingName);
+}
+
+function updateClock(){
+    const now = new Date();
+
+    const time = now.toLocaleTimeString([],{
+        hour:'2-digit',
+        minute:'2-digit',
+        second:'2-digit'
+    });
+
+    document.getElementById("clock").textContent = time;
+}
+
+updateClock();
+setInterval(updateClock,1000);
+</script>
+
+</body>
+</html>
